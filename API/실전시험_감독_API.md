@@ -591,6 +591,12 @@ pAIr-back `backend/src/main/resources/db/migration/` 의 `V1__erd_schema.sql`(ER
 | 401 `MISSING_SIGNATURE` · 403 `BAD_SIGNATURE`/`STALE_TIMESTAMP`/`UNKNOWN_KEY_ID` | 서명·시각 문제 |
 | 429·5xx·연결 오류 | 1·2·4·8·16·30초 뒤 재시도(최대 10분), 같은 `clientId` |
 
+**추론 서버 주소 등록 (2026-11-30 추가):** `POST /internal/vision/register` · 헤더와 서명은 위 이벤트 콜백과 같다(같은 비밀). 본문 `{"url": "https://<pod id>-<port>.proxy.runpod.net"}`.
+- 백엔드 `PAIR_VISION_INFERENCE_REGISTRATION=true` 일 때만 열린다. 꺼져 있으면 404 `REGISTRATION_DISABLED`.
+- 200 `{url, changed}`: 백엔드가 이 주소를 `PAIR_VISION_INFERENCE_URL` 보다 우선해 쓴다. 주소는 백엔드 메모리에만 있고, 추론 서버가 60초마다 다시 보낸다(백엔드 재시작 뒤 최대 60초 동안 추론 서버 "준비 안 됨"). 180초 동안 다시 오지 않으면 등록이 만료되어 설정값(`PAIR_VISION_INFERENCE_URL`, 비었으면 "준비 안 됨")으로 돌아간다.
+- 400 `INVALID_URL`(RunPod 프록시 주소 형태가 아님) · 400 `INVALID_REGISTRATION`(본문을 못 읽음). 서명 오류는 위 표와 같다.
+- 목적: RunPod Pod 를 새로 만들어 프록시 주소가 바뀌어도 백엔드 설정·재배포 없이 이어진다. 운영 nginx 는 `/internal/vision/events`·`/internal/vision/register` 두 경로만 백엔드로 넘긴다.
+
 필드 규칙·추론 서버 REST(`/v1/sessions/{key}/start|mode|end`, `/healthz`, `/readyz`, `/metrics`, `/v1/admin/drain`)·`/v1/stream` 은 설계 §3-2~§3-5.
 
 ### 8-5. 콘솔 API 변화
