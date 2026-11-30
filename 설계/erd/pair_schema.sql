@@ -250,7 +250,6 @@ COMMENT ON COLUMN document_pages.task_file_id IS '과제 파일 ID';
 COMMENT ON COLUMN document_pages.page_no IS '페이지 번호';
 COMMENT ON COLUMN document_pages.text IS '추출한 텍스트';
 
--- V42(2026-11-30)에서 다시 만들었다: 쪽 없는 md 자료도 넣을 수 있게 document_pages 외래키를 없애고, 내용 해시·모델 이름을 더했다.
 CREATE TABLE document_chunks (
     chunk_id         BIGSERIAL    PRIMARY KEY,
     task_file_id     BIGINT       NOT NULL REFERENCES task_files (task_file_id),
