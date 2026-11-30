@@ -3,7 +3,7 @@
 > 작성: 팀원 4 (실전 시험 흐름) · 2026-11-19 · **2026-11-24 최종 정책 반영** (웹캠만 사용, 실시간 영상·휴대폰 보조 캠·PC 화면 공유 전부 사용 안 함, 점검 실패여도 입장, 환경 점검 확인·안내 메시지)
 
 > **최종 정책 (2026-11-24):** 감독관 실시간 영상(웹캠·화면·휴대폰 3채널)은 쓰지 않는다. 휴대폰 보조 캠과 PC 화면 공유도 쓰지 않으며, 연결 필수는 웹캠만이다. 카메라 부정행위 이벤트는 **웹캠의 앞뒤 사진**(§7-2)으로 감독관이 확인하고, 브라우저 이벤트(탭·창·마우스 이탈, 전체 화면 해제, 붙여넣기)는 감독관 콘솔에 **이력만** 남긴다(확정/기각 없음). 아래 §2(휴대폰 릴레이), §6-11(감독관 영상 시그널링), §7-1(휴대폰 프레임 중계), 화면 공유 이벤트(§1-7, §6-6)와 `PHONE_CAM` 이벤트 유형은 **사용 안 함**이며, 계약과 코드는 남겨 두고 스위치 `PHONE_CAM_ENABLED`·`SCREEN_SHARE_ENABLED`·`LIVE_VIEW_ENABLED`(백엔드 `PAIR_LIVE_VIEW_ENABLED`)로 끈다(꺼진 상태가 정책). 의도: [실전시험-감독.md](../docs/intent/실전시험-감독.md).
-> **서버 추론 모드(2026-11-25 설계, 미구현, §8):** 웹캠·휴대폰 사진을 RunPod GPU 서버가 분석하는 모드다. 회차별 스위치(`exam_sessions.server_vision`)가 켜진 회차에서만 적용되며 **꺼진 회차는 이 문서 §0~§7 그대로**(PC 분석, 보관 7일)다. 이 문서 앞쪽의 "영상은 서버로 보내지 않는다"·"사진 7일"은 서버 추론이 꺼진 회차의 규칙이다. 새 계약은 §8.
+> **서버 추론 모드(2026-11-25 설계, 2026-11-30 구현·실기기 테스트 회차 통과, §8):** 웹캠·휴대폰 사진을 RunPod GPU 서버가 분석하는 모드다. 회차별 스위치(`exam_sessions.server_vision`)가 켜진 회차에서만 적용되며 **꺼진 회차는 이 문서 §0~§7 그대로**(PC 분석, 보관 7일)다. 이 문서 앞쪽의 "영상은 서버로 보내지 않는다"·"사진 7일"은 서버 추론이 꺼진 회차의 규칙이다. 새 계약은 §8.
 > **2026-11-23 구현됨(§7):** 이벤트 앞 8초·뒤 4초 **증거 구간 사진**을 저장해 완료된 회차에서도 확정/기각하며, 보관은 **연장(최대 2번)** 할 수 있다. 백엔드는 `develop`, 프론트는 `main` 에 들어갔고 **실제 카메라 확인은 아직**이다. 휴대폰 프레임 중계(§7-1)는 만들어 두었으나 2026-11-24 에 사용 안 함으로 정했다. 근거: [../docs/intent/실전시험-감독.md](../docs/intent/실전시험-감독.md). 
 > 프론트는 이 명세대로만 부른다. 호출 코드는 pAIr-front `frontend/src/proctor/api/proctorApi.ts` 한 파일에 모여 있어서, 주소가 바뀌면 그 파일만 고치면 된다.
 > 참고 구현: pAIr-back `backend/src/main/java/com/pair/exam/` (Spring Boot, JPA, PostgreSQL). 그대로 옮겨 써도 된다.
@@ -545,10 +545,10 @@ pAIr-back `backend/src/main/resources/db/migration/` 의 `V1__erd_schema.sql`(ER
 
 ---
 
-## 8. 서버 추론 모드 (2026-11-25 설계 확정, **미구현**) — 스위치가 켜진 회차에서만
+## 8. 서버 추론 모드 (2026-11-25 설계 확정, 2026-11-30 구현·실기기 통과) — 스위치가 켜진 회차에서만
 
-> **상태:** 설계·계약만 있고 코드는 아직 없다. 의도: [서버-추론-감독.md](../docs/intent/서버-추론-감독.md), 전체 설계·계약 원문: [서버_추론_감독_설계.md](../설계/서버_추론_감독_설계.md) §3(프로토콜)·§6(저장). 이 절은 **프론트 ↔ 백엔드·콘솔이 쓰는 부분의 요약**이다. 필드·상태 코드가 다르면 설계 문서 §3·§6 이 기준이다.
-> **적용 조건(셋 다 참):** 백엔드 `PAIR_SERVER_VISION_ENABLED=true` · 회차 `exam_sessions.server_vision=true`(ADMIN 만, 시작 전만 변경) · 회차 `proctoring=true`. 하나라도 거짓이면 §1~§7 의 지금 동작(PC 브라우저 분석, 7일 보관)이 **그대로**이고 이 절의 경로는 닫혀 있다. 기존 필드는 **추가만** 했고 제거·이름 변경은 없다.
+> **상태(2026-11-30):** 백엔드(`develop`)·프론트(`main`) 구현 병합을 진행 중이고, 로컬 백엔드 ↔ RunPod 연결과 테스트 회차 실기기(PC 웹캠 + 휴대폰) 응시를 통과했다. 모델 정확도(오탐·미탐, 규칙 기준값)는 확정하지 않았다. 아래 "ADMIN 만" 표기는 11-30 에 **매니저**로 바뀌었다(§8-5·§8-9). 의도: [서버-추론-감독.md](../docs/intent/서버-추론-감독.md), 전체 설계·계약 원문: [서버_추론_감독_설계.md](../설계/서버_추론_감독_설계.md) §3(프로토콜)·§6(저장). 이 절은 **프론트 ↔ 백엔드·콘솔이 쓰는 부분의 요약**이다. 필드·상태 코드가 다르면 설계 문서 §3·§6 이 기준이다.
+> **적용 조건(셋 다 참):** 백엔드 `PAIR_SERVER_VISION_ENABLED=true` · 회차 `exam_sessions.server_vision=true`(회차를 만들고 고치는 매니저가 정함, 시작 전만 변경) · 회차 `proctoring=true`. 하나라도 거짓이면 §1~§7 의 지금 동작(PC 브라우저 분석, 7일 보관)이 **그대로**이고 이 절의 경로는 닫혀 있다. 기존 필드는 **추가만** 했고 제거·이름 변경은 없다.
 > §0 의 개인정보 원칙("영상은 서버로 보내지 않는다", "사진 7일")은 **서버 추론이 꺼진 회차**의 규칙이다. 서버 추론 회차는 아래와 동의 문구 v3 가 적용된다.
 
 ### 8-1. 응시 화면 → 백엔드 (WebSocket `/ws/vision`)
@@ -598,7 +598,7 @@ pAIr-back `backend/src/main/resources/db/migration/` 의 `V1__erd_schema.sql`(ER
 |---|---|---|
 | GET | `/api/console/sessions/{id}/events/{eventId}/clip` (§7-2) | 응답에 `status`(`READY`·`PENDING`·`EXPIRED`·`NONE`)·`availableAt` 추가. `PENDING` 이면 `frames:[]`(뒤 4초·마지막 묶음 저장 전, 조회하면 시각이 되면 그 자리에서 승격). 프레임 `source` 에 `PHONE_CAM` 이 나올 수 있다(D-23 확정: 휴대폰 사진 사후 열람). 사진 본문 `…/clip/{frameId}/image` 는 그대로 |
 | GET·POST | `/api/console/sessions/{id}/retention`(+`/extend`) (§7-3) | 응답에 `baseDays`(서버 추론 3, 아니면 7)·`extendableFromDaysBefore`(서버 추론 1, 아니면 2 — 확정) 추가. `extensionDays`·`maxExtensions` 도 회차에 따라 다르다(서버 추론 3·2, 아니면 7·2 — 확정). **프론트는 상수를 쓰지 말고 응답 값을 쓴다.** 서버 추론 회차의 연장은 3일씩 |
-| PUT | `/api/console/sessions/{id}` (§3) | 요청에 `serverVision`(선택) 추가. ADMIN 만, **시작 전만**(시작 뒤·MANAGER 가 보내면 400) |
+| PUT | `/api/console/sessions/{id}` (§3) | 요청에 `serverVision`(선택) 추가. **회차를 고치는 매니저가 정하며(2026-11-30, 이전엔 ADMIN 만) 시작 전만**(시작 뒤에 보내면 400). 회차 생성은 계속 매니저만 |
 | GET | `/api/console/sessions/{id}/participants/{pid}/stream?eventId=&channel=webcam\|phone&from=&limit=` | **새.** 감독 중단 이벤트 구간 안의 상시 저장 사진 목록 `{eventId, channel, from, to, frames:[{t, n}], next}`. `limit` 기본 120·최대 300. 구간 밖이면 403 `OUT_OF_ALLOWED_RANGE`, 보관 기간 지나면 410 `EXPIRED` |
 | GET | `/api/console/sessions/{id}/participants/{pid}/stream/frame?eventId=&channel=&t=` | **새.** 사진 한 장(image/jpeg, no-store) |
 
@@ -616,3 +616,9 @@ pAIr-back `backend/src/main/resources/db/migration/` 의 `V1__erd_schema.sql`(ER
 
 ### 8-7. 테이블
 `exam_sessions.server_vision`, `exam_participants.vision_key`, `proctor_stream_packs`, `proctor_stream_access_logs`, `proctor_event_types` 새 행·`source=SERVER`. 열 설명은 [테이블_정의서.md](../설계/erd/테이블_정의서.md) §6 "서버 추론 감독".
+
+### 8-9. 2026-11-30 변경과 확인
+- **동의 저장 순서(§1-3)**: 서버 추론 회차는 동의 단계에서 `consent`(`v3`)를 **먼저** 저장하고 그 뒤에 `/ws/vision` 을 연다. 전에는 점검 뒤에 저장해 처음 입장이 4403 `CONSENT_REQUIRED` 로 막혔다.
+- **휴대폰 점검 미통과(§1-3·§3 `env-check-failures`)**: 통과하지 못해도 저장하고 대기실에 입장할 수 있다. 서버가 점검 중 마지막 휴대폰 사진을 점검 사진 `PHONE_SETUP`(마이그레이션 V37)으로 남기고, 기업 감독관이 콘솔 '점검 미통과'에서 본다. 휴대폰이 아예 연결되지 않으면 입장할 수 없다.
+- **권한**: `serverVision` 설정은 관리자 전용에서 회차를 만들고 고치는 매니저로 바뀌었다(§8-5).
+- **확인**: 프록시 경유 `/healthz`·`/readyz`·WebSocket, 서명 콜백(틀린 서명 403·맞는 서명 통과), 테스트 회차 실기기 입장·QR·서버 연결 점검·사진 처리를 사용자가 통과 확인했다. **모델 정확도(오탐·미탐, 규칙 기준값)는 확정하지 않았다.** 설계 §18.
