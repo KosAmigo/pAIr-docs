@@ -224,7 +224,7 @@ PC  ── rtc {signal:{kind:"answer", sdp}} ───────────�
   - `quality { mode: 'watch' | 'scan' }` (PC → 폰): 송신 화질 전환. 평소(`watch`)는 최대 1.2Mbps·15fps, 책상 스캔 동안(`scan`)만 최대 3.5Mbps 로 올려 작은 물체를 보이게 하고, 끝나면 되돌린다
   - `torch { on }` (PC → 폰): 조명이 어두울 때 휴대폰 손전등 요청 (안드로이드 크롬만 지원)
 - 서버는 `rtc` 를 해석하지 않고 반대편(PC↔폰)으로만 넘긴다. 상대가 없으면 버린다
-- 휴대폰은 책상 스캔부터 시험 중 감독까지 **후면 카메라를 그대로** 쓴다(전·후면 전환 없음). PC 는 연결이 `failed` 가 되면 2초 뒤 `request` 를 다시 보낸다 (최대 3회)
+- 휴대폰은 책상 스캔부터 시험 중 감독까지 **전면 카메라(`user`)를 그대로** 쓴다(전·후면 전환 없음. 2026-12-02 프론트 `997353d`·`86fbd02` 기준; 후면으로 되돌렸다가 같은 날 다시 전면으로 두었다). PC 는 연결이 `failed` 가 되면 2초 뒤 `request` 를 다시 보낸다 (최대 3회)
 - ICE 서버: 프론트 환경변수 `VITE_TURN_URL`(쉼표로 여러 개), `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL`. 기본은 공개 STUN 만 쓴다. 학교·회사 망까지 지원하려면 TURN 이 필요하다
 - 다른 네트워크의 폰이 붙으려면 `phoneUrl` 이 공인 HTTPS 주소여야 한다. 개발 릴레이는 `PAIR_PUBLIC_ORIGIN` 환경변수로 지정한다
 
@@ -507,7 +507,7 @@ pAIr-back `backend/src/main/resources/db/migration/` 의 `V1__erd_schema.sql`(ER
 
   | 메서드 | 경로 | 설명 |
   |---|---|---|
-  | GET | `/api/console/sessions/{id}/events/{eventId}/clip` | `{eventId, frames:[{id, source, offsetMs, sizeBytes, deleted}]}` 시간순 |
+  | GET | `/api/console/sessions/{id}/events/{eventId}/clip` | `{eventId, status, availableAt, frames:[{id, source, offsetMs, sizeBytes, deleted}], startedAtMs, boxes, faces, shoulders}` 시간순. `status` = READY/PENDING/EXPIRED/NONE. **2026-12-02 추가**: `boxes`(물체 박스 `{recvMs,x0,y0,x1,y1,score}`, 좌표 0~1 비율, 최대 16), `faces`(얼굴 박스·`yaw`·`pitch`·`leftEar`·`rightEar`, 최대 48), `shoulders`(`{recvMs,cx,cy,width}`, 최대 16). `recvMs` 는 `startedAtMs + frames[].offsetMs` 와 같은 시계. 사진이 없거나 READY 가 아니면 빈 배열 |
   | GET | `/api/console/sessions/{id}/events/{eventId}/clip/{frameId}/image` | 사진(image/jpeg). 삭제됐으면 409 계열 오류 |
   | GET | `/api/console/sessions/{id}/clips` | `{ "이벤트번호": 장수 }` — 타임라인에서 증거 구간이 있는 이벤트를 표시하는 용도 |
 
@@ -579,6 +579,7 @@ pAIr-back `backend/src/main/resources/db/migration/` 의 `V1__erd_schema.sql`(ER
 
 - 카메라 규칙(`NO_FACE` 등 기존 PC_CAM 유형)도 서버 추론 회차에서는 추론 서버가 만든다. 웹캠 이벤트는 `NO_FACE` `MULTI_FACE` `HEAD_TURN` `HEAD_DOWN` `TORSO_SHIFT` `TORSO_TURN` 6종이고 **`GAZE_AWAY` 는 서버 추론이 만들지 않는다**(2026-11-26 결정, 유형은 코드표에 남음). 손 3개 이상(`MANY_HANDS`)은 이벤트 유형으로 추가하지 않기로 확정(지표·로그만). 기존 `HAND_MISSING`·`PHONE`·`EXTRA_SCREEN`·`BOOK` 은 서버 추론에서 만들어지지 않는다(예전 기록은 계속 보임).
 - `SUPERVISION_PAUSED` 는 판정 대상이 아니다: `PUT …/review` → 400 "판정하지 않고 기록만 봅니다"(§3). `snapshotMissing` 은 `null`.
+- 추론 서버가 만든 이벤트(`clientId` 가 `v` + 16진수 32자)는 사진을 브라우저가 올리지 않으므로 `snapshotMissing` 을 채우지 않는다(2026-12-02, `UPLOAD_FAILED` 는 브라우저 이벤트에만 붙는다).
 - 모르는 유형을 콘솔이 오류 없이 표시해야 한다(롤백 안전): 새 유형을 쓰기 **전에** 프론트·백엔드 방어 코드를 먼저 배포.
 
 ### 8-4. 추론 서버 → 백엔드 이벤트 콜백 (내부 API, 응시자·콘솔 인증 없음)
