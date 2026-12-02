@@ -562,7 +562,7 @@ pAIr-back `backend/src/main/resources/db/migration/` 의 `V1__erd_schema.sql`(ER
 |---|---|
 | `GET /api/entry/{invite}` (§1-2) | 응답에 `serverVision: boolean` · `consentVersionRequired: "v2"\|"v3"` 추가. 프론트는 이것으로 모드를 정한다 |
 | `POST …/consent` (§1-3) | 서버 추론 회차는 `consentVersion` 이 `v3` 가 아니면 400 `CONSENT_VERSION_MISMATCH` |
-| `POST …/proctor-events` (§1-7) | 서버 추론 회차는 **카메라 유형을 받지 않는다**(400 `SERVER_VISION_ONLY`; 추론 서버가 만든다). 브라우저 유형은 그대로 |
+| `POST …/proctor-events` (§1-7) | 서버 추론 회차는 **카메라 유형을 받지 않는다**(400 `SERVER_VISION_ONLY`; 추론 서버가 만든다). **서버 추론을 끈 회차도 카메라 유형을 받지 않는다**(400 `BROWSER_ONLY`; 2026-12-02 — 끈 회차는 카메라·모델 분석 없이 브라우저 이벤트만 기록). 브라우저·화면 공유 유형은 그대로 |
 | `POST …/proctor-events/{clientId}/clip` (§7-2) | 서버 추론 회차는 400 `SERVER_VISION_ONLY`(백엔드가 상시 저장분에서 승격) |
 | `POST …/env-progress`·`consent` (§1-3·§1-10) | 입장 점검 JSON 에 `phone_keyboard` `phone_mouse` `phone_hand_left` `phone_hand_right` `phone_desk` 항목(`pass`/`fail`)을 넣는다. API 모양은 그대로 |
 
