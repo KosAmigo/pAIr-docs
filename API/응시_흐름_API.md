@@ -36,7 +36,7 @@
 | GET | `/api/attempts` | 내 기록 목록(최근 순) |
 | GET | `/api/attempts/{id}` | 응시 상세(풀이 화면 첫 로딩) |
 
-과제 목록 항목: `{id, type, title, minutes, status}`.
+과제 목록 항목: `{id, type, title, minutes, status, people, averageScore, variants}`. `people`·`averageScore` 는 언어판을 한 과제로 모은 값이다(사람마다 첫 응시 하나). `variants` 는 언어를 골라 풀 수 있는 과제(OPEN 인 언어판이 있을 때)만 `[{id, language}]`(`java`·`python`·`cpp`, 기준 과제 포함)로 채우고 아니면 빈 배열이다. 응시할 때는 고른 언어판의 `id` 를 `taskId` 로 보낸다. 자가진단은 시작할 때 고른 언어로 풀고 바꾸지 못한다.
 
 **POST `/api/attempts`**
 
@@ -68,7 +68,18 @@
 | `files` | 작업 파일 경로 목록 |
 | `turns` | 대화 턴 `[{turn, role, time, text, edits, attachments}]`. `role` 은 `user` / `ai`, `edits` 는 §5 수정 제안, `attachments` 는 채팅 첨부 요약 |
 | `chatMaxChars` | 질문 1회 최대 글자 수(현재 1000) |
+| `language`, `languages` | 개발 과제의 현재 언어(`java`·`python`·`cpp`)와 고를 수 있는 언어. 자가진단은 `languages` 에 현재 언어 하나만, 실전은 언어판 전체가 온다. |
 | `elapsedSeconds` | 시작부터 제출(또는 지금)까지 경과 초 |
+
+### 풀이 중 언어 전환 (실전 응시만)
+
+| 메서드 | 경로 | 설명 |
+|---|---|---|
+| POST | `/api/attempts/{id}/language` | 본문 `{"language":"python"}`. 응답 `{taskId, language, languages}` |
+
+- **자가진단은 바꿀 수 없다**(400 `자가진단은 시작할 때 고른 언어로 풉니다.`). 체크포인트가 언어를 저장하지 않아 롤백이 파일과 언어를 어긋나게 만들 수 있어서다(2026-12-02 결정).
+- 실전 응시는 풀이 중(`SOLVING`)에만 바꾼다(제출 뒤는 409). 개발 과제가 아니거나 과제에 없는 언어면 400. 같은 언어를 다시 고르면 아무것도 하지 않는다.
+- **바꾸면 작업 파일이 그 언어판의 시작 파일로 통째로 초기화된다.** 이전 언어로 쓰던 코드는 작업 폴더에 남지 않고(저장 기록은 이벤트로만 남음), 원래 언어로 돌아가도 시작 파일로 간다. 채점은 제출 시점의 언어판으로 한다.
 
 ## 3. 파일·빌드·실행
 
@@ -77,12 +88,13 @@
 | GET | `/api/attempts/{id}/file?path=` | 저장된 파일 내용 `{path, content}`. 없으면 404 |
 | PUT | `/api/attempts/{id}/file?path=` | 저장. 본문 `{"content":"…"}`. 풀이 중에만 |
 | POST | `/api/attempts/{id}/build` | 컴파일만 |
-| POST | `/api/attempts/{id}/run` | 컴파일 + 테스트 실행 |
+| POST | `/api/attempts/{id}/run` | 컴파일 + 테스트 실행(테스트형) 또는 입력마다 실행해 출력 비교(출력 비교형) |
 
 - `logs/`, `자료/` 아래와 과제에서 `read_only` 로 정한 파일은 저장할 수 없다(400 `읽기 전용 파일은 고칠 수 없습니다`). AI 수정 적용도 같다.
 - 저장·빌드·실행은 모두 이벤트로 기록된다(채점 근거).
 - **빌드·실행 횟수 제한**: 빌드와 실행을 합쳐 1분에 10번까지(`pair.run.rate-limit-per-minute`). 자가진단은 회원 1명, 실전은 응시 1건 단위로 센다. 넘으면 **429** `빌드·실행을 너무 자주 눌렀습니다 … N초 뒤에 다시 시도해 주세요.`이고, 넘은 요청은 세지 않아 대기 시간이 지나면 바로 다시 된다. 한 사람이 동시 실행 자리를 계속 차지해 다른 응시자가 503 을 받는 것을 막는 용도다. 서버 메모리에서 세므로 앱 서버 1대 기준이다.
-- 빌드·실행은 `src/`, `test/` 아래 `.java` 만 대상으로 한다.
+- 빌드·실행은 `src/`, `test/` 아래 그 과제 언어의 소스(`.java` / `.py` / `.cpp`·`.h`·`.hpp`)만 대상으로 한다. 과제 파일에 `cases/*.in` 이 있으면 **출력 비교형**, 없으면 테스트형(JUnit·pytest·GoogleTest)이다. 샌드박스 쪽 규칙은 [샌드박스_서버_운영.md](../설계/샌드박스_서버_운영.md) 4.1절.
+- **출력 비교형**: 입력마다 진입 파일(`src/Main.java`·`main.py`·`main.cpp`, 읽기 전용)을 따로 실행해 표준 출력을 기대 출력(`cases/*.out`)과 비교한다. 줄 끝 공백·끝의 빈 줄·CRLF 는 무시한다. 응시자는 `cases/my_1.in` 에 확인용 입력을 넣을 수 있고 이 사례는 출력만 보여 주며 일치 개수에 세지 않는다. 숨은 사례(`required_`·`optional_`)는 입력·기대 출력·표준 오류가 응답에 오지 않는다.
 
 **빌드 응답** `{compiled, lines, diagnostics, millis}`
 **실행 응답** `{compiled, lines, passed, failed, tests, diagnostics, millis}`
@@ -92,11 +104,15 @@
   "compiled": true,
   "lines": ["…출력 줄…"],
   "passed": 2, "failed": 1,
-  "tests": [{ "name": "orderTest", "passed": false, "message": "expected … but was …" }],
+  "tests": [{ "name": "orderTest", "passed": false, "message": "expected … but was …", "exitCode": null, "stderr": null }],
   "diagnostics": [{ "file": "src/shop/Order.java", "line": 12, "column": 5, "severity": "error", "message": "…" }],
   "millis": 5400
 }
 ```
+
+- `tests[].exitCode`·`stderr` 는 출력 비교형 사례만 채워진다(테스트형이거나 모르면 `null`). `exitCode` 124 는 입력당 5초 제한을 넘겨 끝난 것(시간 초과)이다. 앱 서버가 사례 줄에 `불일치 (시간 초과)` 와 `불일치 (실행 오류, 종료 코드 N)` 로 갈라 적는다. 샌드박스 서버가 예전 jar 이면 이 값이 비어 예전 문구(`실행이 끝나지 않았습니다(오류 또는 시간 초과)`)로 나온다.
+- **출력 비교형의 `lines`**: 사례마다 `── 이름: 일치 | 불일치 | 확인용 (이유)` 다음에 `[입력]`, `[기대 출력]`(공개 사례만), `[실제 출력]`, `[표준 오류]`(있을 때) 블록이 오고 각 블록은 40줄에서 자른다. 컨테이너 안 경로 `/workspace/src/` 는 `src/main.py` 처럼 작업 폴더 기준으로 바꿔 보낸다. 프런트는 이 줄 형식을 읽어 기대·실제 출력의 다른 줄을 강조한다.
+
 
 실행 모드는 `pair.run.mode`(환경변수 `PAIR_RUN_MODE`)로 고른다: `local` 서버 JVM 직접 실행, `docker` 같은 서버의 격리 컨테이너, `remote` 별도 샌드박스 서버(실행 전용 API)에 맡김. docker 모드에서는 동시 실행 상한(4)을 넘으면 최대 60초 줄을 서고, 넘으면 **503** `실행 대기열 초과`로 거절한다. remote 모드에서 샌드박스 서버가 꽉 찼거나 닿지 않아도 같은 503 이다. 이때는 잠시 뒤 다시 시도하면 된다. 응시 API 의 요청·응답은 모드와 무관하게 같다(§11).
 
@@ -312,7 +328,7 @@ AI 질문마다 체크포인트가 하나 생긴다(질문을 보낸 순간의 �
 ## 10. 알려진 한계
 
 - 실전 응시(`user_id` 없음)는 이 API를 초대 토큰으로 들어와 쓰므로 소유 확인을 거치지 않는다. 실전 입장 인증은 팀원 4와 정할 일이다.
-- 기본 실행 모드가 `local`(서버 JVM 직접 실행)이다. 배포 때 `PAIR_RUN_MODE=remote`(샌드박스 서버 분리) 또는 `docker`(한 서버)로 지정해야 한다.
+- 기본 실행 모드는 `docker`(같은 서버의 일회용 컨테이너)다(2026-12-02 `local` 에서 바꿈, Python·C++ 실행에 필요). 운영은 `PAIR_RUN_MODE=remote`(샌드박스 서버 분리)로 따로 지정한다. `local`(서버 JVM 직접 실행)은 Java 테스트형만 돌고 Python·C++·출력 비교형은 실행하지 못한다.
 - 대시보드는 목록 API와 최근 리포트를 따로 불러 응시 5개 기준 약 50쿼리를 쓴다. 복기 트리는 노드마다 리포트 JSON을 읽어 점수만 뽑는다.
 
 ## 11. 샌드박스 서버 실행 전용 API (내부용)
