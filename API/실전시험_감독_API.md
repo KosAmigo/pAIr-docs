@@ -179,7 +179,7 @@ PC  ◀── paired {pairCode, phoneUrl} ──  서버   (PC 는 phoneUrl 을 
 폰  ── phone-alert / phone-status / heartbeat ─▶ 서버 ─▶ PC   (rtc 는 §2-5)
 ```
 - **휴대폰은 영상만 보내고 분석하지 않는다.** 손·휴대폰·책·다른 화면 분석과 책상 스캔은 모두 응시자 PC 가 받은 휴대폰 영상으로 한다 (`proctor/phoneAnalysis.ts`, `check/deskScan.ts`). 그래서 휴대폰의 이벤트·점검 사진·점검 결과(`violation`·`scan-frame`·`check-report`)는 이 WebSocket 으로 오가지 않는다. 휴대폰 이벤트는 PC 가 자기 아웃박스에서 §1-7 로 `source=PHONE_CAM` 으로 저장한다.
-- 사전 테스트(`/practice`)는 `hello-pc` 에 `practice: true` 와 `practice-` 로 시작하는 임의 키를 넣어 짝만 맺는다. 서버는 입장 토큰 확인과 이벤트 저장을 하지 않는다.
+- ~~사전 테스트(`/practice`)~~ — **2026-12-02 없앴다**(프론트 `81c194f`). 릴레이의 `hello-pc` `practice` 필드와 `practice-` 키는 더 쓰지 않는다.
 - **짝 코드는 초대 토큰과 다른 값**이다 (QR 에 초대 토큰을 넣지 않는다). 대상자당 하나, 재접속해도 같은 값
 - 휴대폰 페이지 주소: `{프론트 주소}/proctor/phone?p={pairCode}` (카메라 때문에 HTTPS 필요)
 - 같은 짝 코드로 폰이 새로 붙으면 예전 폰 연결은 끊는다
@@ -265,7 +265,7 @@ MANAGER: 자기 회사 회차 관리·대상자·결과·감독. PROCTOR: 자기
 | PUT | `/api/console/sessions/{id}/events/{eid}/review` | 담당자 판정 `{review: "OK"\|"SUSPECT"\|null, note}`. `null` 이면 판정을 지움. 판정자(`reviewedBy`)는 로그인한 사람. **카메라 이벤트(`PC_CAM`·`PHONE_CAM`)만 판정한다(2026-11-24).** 브라우저(`BROWSER`)·화면 공유(`SCREEN`) 이벤트는 400("판정하지 않고 기록만 봅니다"). 이들은 응시자에게 경고만 보이고 콘솔에는 이력(시각)만 남는다 |
 | GET | `/api/console/sessions/{id}/events/{eid}/snapshot` | 사진 (image/jpeg, no-store) |
 | GET | `/api/console/sessions/{id}/results` | 순위·분포·역량별 평균·상하위 비교·감독 합계·지표 |
-| GET | `/api/console/sessions/{id}/env-check-failures` | **점검 미통과 입장자** 목록(2026-11-24). 입장했고(`enteredAt`) 동의와 함께 저장된 점검 결과(`pc.items`·`phone.items`)에 `status=fail` 항목이 있는 응시자만: `[{participantId, name, email, enteredAt, checkedAt, failed:[{id,label,detail}], noticeSent}]`. `noticeSent` 는 안내 메시지를 한 번이라도 보냈는지. 입장하지 않았거나 실패가 없거나 점검 JSON 모양이 달라 읽을 수 없으면 제외한다(오류 없이 빈 목록). 감독관도 볼 수 있다 |
+| GET | `/api/console/sessions/{id}/env-check-failures` | **점검 미통과 입장자** 목록(2026-11-24). 입장했고(`enteredAt`) 동의와 함께 저장된 점검 결과(`pc.items`·`phone.items`)에 `status=fail` 항목이 있는 응시자만: `[{participantId, name, email, enteredAt, checkedAt, failed:[{id,label,detail}], noticeSent}]`. `channel` 은 `WEBCAM`(점검 JSON 의 `pc` 항목)·`PHONE`(`phone` 항목)으로 실패 항목이 어느 채널인지 알려 준다(2026-12-02, 백엔드 `871fd37`, `Channel` enum 한 곳에서 대응; 프론트 `e1748cc` 가 항목 앞에 표시하고 `channel` 이 없는 옛 서버는 표시 없이 나온다). `noticeSent` 는 안내 메시지를 한 번이라도 보냈는지. 입장하지 않았거나 실패가 없거나 점검 JSON 모양이 달라 읽을 수 없으면 제외한다(오류 없이 빈 목록). 감독관도 볼 수 있다 |
 | GET | `/api/console/sessions/{id}/participants/{pid}/env-check` | 환경 점검 결과 `{source: LIVE\|SAVED, updatedAt, result}`. 진행 상태(`env_check_progress`)와 저장된 결과 중 **더 최근 것**, 둘 다 없으면 204. 감독관도 볼 수 있다 |
 | POST | `/api/console/sessions/{id}/participants/{pid}/notices` | 응시자에게 안내 메시지 `{message}`(최대 500자, 일방향). 시험 전·중에만, **취소·종료된 회차는 400**. 감독관도 보낼 수 있다 |
 | GET | `/api/console/sessions/{id}/participants/{pid}/notices` | 보낸 안내와 읽음 여부 `[{id, message, sentAt, readAt}]` |
