@@ -54,9 +54,15 @@
   "taskIds": ["order-deadlock"],
   "attempts": {},
   "tasks": [{ "taskId": "order-deadlock", "attemptId": null, "submitted": false }],
-  "linkExpired": false
+  "linkExpired": false,
+  "serverVision": false,
+  "serverVisionReady": false,
+  "consentVersionRequired": "v2"
 }
 ```
+- `serverVision`: 이 회차가 **서버 추론 감독을 요구하는지**(회차 플래그 + 감독 사용). 백엔드 스위치(`pair.vision.enabled`)나 추론 서버 상태와 무관하다 (2026-12-03 부터. 그전에는 스위치까지 켜져야 true 였다)
+- `serverVisionReady`: 서버 추론을 요구하는 회차에서 **지금 추론 서버가 준비됐는지** (`pair.vision.enabled` 켜짐 + `VisionHealthService.isUp()`, readyz 5초 간격·연속 3회 실패면 내려감). 요구하지 않는 회차는 항상 `false`. **`serverVision=true` 이고 `serverVisionReady=false` 면 프론트는 입장 단계를 보이지 않고 "카메라 감독을 준비하고 있습니다" 안내를 띄우며, 10초마다 이 API 를 다시 읽다가 `true` 가 되면 동의·환경 점검으로 넘어간다**
+- `consentVersionRequired`: `serverVision` 이면 `v3`, 아니면 `v2`
 - `phase`: `UPCOMING`(시작 전) · `LIVE`(진행 중) · `ENDED`(종료) · `CANCELED`(취소됨, 입장·시작 불가) — 서버 시각 기준
 - `linkExpired`: 시험을 시작한 뒤 연결 유예(5분)를 넘겨 입장 링크가 만료됐는지 (§1-9). 만료되면 같은 링크로 다시 들어올 수 없다
 - 대기실 입장 마감은 없다 (한때 감독 회차에 시작 10분 전 마감을 뒀으나 2026-11-21 에 없앴다). 시작 전이면 언제든 입장해 대기할 수 있다
@@ -71,13 +77,15 @@
 - `envCheck` 는 프론트 환경 점검 결과 JSON 그대로 (최대 20,000자). 다시 점검하면 덮어쓴다
 - **점검 결과가 실패(`passed: false`)여도 그대로 저장하고 입장시킨다**(2026-11-22). 서버는 통과 여부로 입장을 막지 않으며, 실패 결과는 감독 기록에 남아 감독관이 확인한다
 - 종료·취소된 회차면 400. 응답: 1-2 와 같은 입장 정보
+- **서버 추론 회차인데 추론 서버가 준비되지 않았으면 503** `{"code":"VISION_SERVER_NOT_READY","message":"AI 카메라 감독 서버가 아직 준비되지 않았습니다. 준비되면 입장할 수 있습니다."}` (2026-12-03). 동의 저장 전에 거절한다. 이미 시험을 시작한 응시자는 막지 않는다
 
 ### 1-4. `POST /api/entry/{invite}/enter` 대기실 입장
-처음 들어온 시각만 기록한다 (`entered_at`). 응답: 입장 정보.
+처음 들어온 시각만 기록한다 (`entered_at`). 응답: 입장 정보. 서버 추론 회차인데 추론 서버가 준비되지 않았으면 503 `VISION_SERVER_NOT_READY` (§1-3). 이미 시작한 응시자의 유예 안 재입장은 막지 않는다.
 
 ### 1-5. `POST /api/entry/{invite}/start` 시험 시작
 - **서버 시각 ≥ startsAt** 이어야 한다. 아니면 400 `아직 시작 시각이 아닙니다.` (프론트는 1초 뒤 다시 시도)
 - 감독 회차인데 동의 기록이 없으면 400
+- 서버 추론 회차인데 추론 서버가 준비되지 않았으면 503 `VISION_SERVER_NOT_READY` (§1-3). 이미 시작한 응시자의 재입장은 막지 않는다
 - **시작 시각이 지난 뒤 처음 입장해도** 종료 전이면 입장(`enter`)·동의·시작이 모두 된다 (입장 마감 없음). 종료 시각이 되면 `enter`·`start` 모두 400 "끝난 시험"
 - 과제마다 응시(attempt)를 만든다. **두 번 불러도 응시는 한 번만** (대상자 행 잠금, `SELECT ... FOR UPDATE`)
 - 응답: 입장 정보 (`attempts` 가 채워짐). 프론트는 첫 응시로 `/exam/{attemptId}?mode=live` 로 이동
@@ -298,7 +306,7 @@ MANAGER: 자기 회사 회차 관리·대상자·결과·감독. PROCTOR: 자기
 | 지연 지표 | `closed_at - ends_at` 을 결과 API `metrics.autoSubmitLagMs` 로 |
 | 사진 삭제 | 1시간 주기로 **회차 종료 7일**이 지난 감독 사진을 삭제 (환경 점검 사진은 V27 에서 없앴다) (`pair.exam.snapshot-retention-days`). **2026-11-23: 코드 기본값(`ExamProperties`)·`application.yml` 모두 30 → 7 로 바꿨다.** S3 수명 주기 규칙으로 대신해도 된다 (그때도 `snapshot_deleted_at`·`deleted_at` 은 남길 것). 삭제 기준은 연장 횟수를 반영한 값이고 증거 구간 사진도 함께 지운다 (§7-3) |
 | 연결 유예 | 시작한 응시자의 시험 화면이 10초마다 `heartbeat`(§1-9)를 보낸다. 90초 넘게 끊겼다 돌아오면 `CONNECTION_LOST`, 마지막 신호 뒤 5분 안에 못 돌아오면 링크 만료와 `LINK_EXPIRED`. 30초 주기 점검이 돌아오지 않는 응시자도 만료시킨다 (이미 다 제출한 응시자는 제외) |
-| 초대 메일 | 대상자 등록·다시 보내기 트랜잭션 **커밋 뒤** 비동기 발송. 토큰 원문은 메모리 이벤트로만 메일러에 넘긴다. 결과는 `invite_status` (PENDING/SENT/FAILED). 결과 기록은 두 컬럼만 바꾸는 UPDATE 로 한다 (그 사이 응시자가 시작한 기록을 덮어쓰지 않게) |
+| 초대 메일 | 대상자 등록·다시 보내기 트랜잭션 **커밋 뒤** 비동기 발송. 토큰 원문은 메모리 이벤트로만 메일러에 넘긴다. 결과는 `invite_status` (PENDING/SENT/FAILED). 결과 기록은 두 컬럼만 바꾸는 UPDATE 로 한다 (그 사이 응시자가 시작한 기록을 덮어쓰지 않게). **입장 안내(2026-12-03):** 초대·일정 변경·하루 전 메일에 "시험 시작 30분 전까지 입장" 안내와 입장 가능 시각(시작 − 30분, 한국 시간)을 넣는다. 감독 없음(`proctoring=false`) / 감독·서버 추론 끔 / 감독·서버 추론(`proctoring && server_vision`: 감독 동의, 웹캠·휴대폰 보조 캠 연결, 환경 점검, 준비물) 세 가지 문구. 입장 API 는 시작 전이면 언제든 열려 있어 30분은 안내일 뿐 강제하지 않는다 |
 | 하루 전 알림 | 5분 주기로 시작 24시간 안에 든 회차의 대상자에게 1번 (`reminded_at`). 초대 메일을 받은(SENT) 사람만, 시작 24시간 안에 초대된 사람은 건너뜀. 토큰 원문이 없으므로 링크 대신 "초대 메일의 링크" 안내 |
 | 변경·취소 안내 | 수정·취소 트랜잭션 커밋 뒤 대상자 전원에게 비동기 발송 |
 | 로그 | 초대 토큰이 경로에 들어가므로 접근 로그에서 가린다. 메일 주소도 로그에 남기지 않는다 |
@@ -560,7 +568,8 @@ pAIr-back `backend/src/main/resources/db/migration/` 의 `V1__erd_schema.sql`(ER
 ### 8-2. 기존 응시자 API 의 추가 필드
 | API | 변화 |
 |---|---|
-| `GET /api/entry/{invite}` (§1-2) | 응답에 `serverVision: boolean` · `consentVersionRequired: "v2"\|"v3"` 추가. 프론트는 이것으로 모드를 정한다 |
+| `GET /api/entry/{invite}` (§1-2) | 응답에 `serverVision: boolean`(요구 여부) · `serverVisionReady: boolean`(추론 서버 준비 여부, 2026-12-03) · `consentVersionRequired: "v2"\|"v3"` 추가. 프론트는 이것으로 모드를 정한다 |
+| `POST …/consent`·`enter`·`start` (§1-3~1-5) | 서버 추론 회차인데 추론 서버가 준비되지 않았으면 503 `VISION_SERVER_NOT_READY` (2026-12-03) |
 | `POST …/consent` (§1-3) | 서버 추론 회차는 `consentVersion` 이 `v3` 가 아니면 400 `CONSENT_VERSION_MISMATCH` |
 | `POST …/proctor-events` (§1-7) | 서버 추론 회차는 **카메라 유형을 받지 않는다**(400 `SERVER_VISION_ONLY`; 추론 서버가 만든다). **서버 추론을 끈 회차도 카메라 유형을 받지 않는다**(400 `BROWSER_ONLY`; 2026-12-02 — 끈 회차는 카메라·모델 분석 없이 브라우저 이벤트만 기록). 브라우저·화면 공유 유형은 그대로 |
 | `POST …/proctor-events/{clientId}/clip` (§7-2) | 서버 추론 회차는 400 `SERVER_VISION_ONLY`(백엔드가 상시 저장분에서 승격) |
