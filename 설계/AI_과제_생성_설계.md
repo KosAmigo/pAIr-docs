@@ -72,6 +72,7 @@
 | POST | `/api/admin/task-gen/auto` | ADMIN | 자동 생성 폼(+ 고른 topics[], 없으면 서버가 고름) → `202 {batchId, jobIds[]}` |
 | POST | `/api/admin/task-gen/suggestions` | ADMIN | 직접 만들기의 주제·함정 추천 |
 | GET | `/api/admin/task-gen/jobs` | ADMIN | `?active=true` 또는 `?batchId=` → 작업 목록(아래 응답과 같은 칸 + queuePosition) |
+| GET·PUT | `/api/admin/task-gen/capacity` | ADMIN | 동시 실행 최대치. GET → `{max, minFreeHeapRatio, running, freeHeapRatio}`, PUT `{max}`(1~200) → 같은 모양. 메모리에만 저장(재시작하면 `pair.taskgen.max-concurrent`로 복귀). 새 작업은 running < max 이고 힙 여유 ≥ minFreeHeapRatio 일 때만 집고, tick(5초)당 `pair.taskgen.max-pick-per-tick`개까지 |
 | GET | `/api/admin/task-gen/{jobId}` | ADMIN | `{status, step, mode, deadlineAt, queuePosition, taskCode, passed, checks[], error}` |
 | POST | `/api/admin/task-gen/{jobId}/cancel` | ADMIN | 대기(QUEUED) 작업만 취소 |
 | GET | `/api/admin/tasks/{code}/gen-report` | ADMIN | 과제 콘솔이 보여 줄 관문 결과 |
