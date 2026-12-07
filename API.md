@@ -1,6 +1,12 @@
 # API 요약
 
-`pAIr-back` develop 컨트롤러 기준입니다. 요청과 응답의 자세한 형식은 각 컨트롤러와 DTO(`domain/<기능>/controller`, `dto`)에 있습니다.
+`pAIr-back` develop 컨트롤러 기준입니다. 요청과 응답의 자세한 형식은 Swagger 명세에서 봅니다.
+
+| 보는 곳 | 주소 |
+| --- | --- |
+| 서버 없이 보는 명세(읽기 전용) | https://kosamigo.github.io/.github/api/ |
+| 로컬 서버의 Swagger UI | `http://localhost:8180/swagger-ui.html` (운영 서버는 꺼 둠) |
+| 명세 파일 다시 뽑기 | `backend/`에서 `./gradlew test --tests '*OpenApiIntegrationTest' -PopenapiOut=build/openapi/openapi.json` |
 
 권한 표기: **공개**(로그인 없음), **로그인**, **USER**, **MANAGER**, **콘솔**(MANAGER, PROCTOR, ADMIN), **ADMIN**, **입장 토큰**(실전 응시자).
 
