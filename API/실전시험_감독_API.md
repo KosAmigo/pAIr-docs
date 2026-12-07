@@ -63,7 +63,7 @@
   "linkExpired": false,
   "serverVision": false,
   "serverVisionReady": false,
-  "consentVersionRequired": "v2"
+  "consentVersionRequired": "b1"
 }
 ```
 | 필드 | 규칙 |
@@ -75,7 +75,7 @@
 | `linkExpired` | 시험을 시작한 뒤 연결 유예(5분)를 넘겨 입장 링크가 만료됐는지(§1-8). 진행 중인 회차에서만 `true` |
 | `serverVision` | 이 회차가 서버 추론 감독을 요구하는지(`proctoring` 과 회차 플래그). 백엔드 스위치·추론 서버 상태와 무관 |
 | `serverVisionReady` | 서버 추론을 요구하는 회차에서 지금 추론 서버가 준비됐는지(백엔드 `pair.vision.enabled` 켜짐 + 상태 확인 `readyz` 정상). 요구하지 않는 회차는 항상 `false` |
-| `consentVersionRequired` | 서버 추론이면 `v3`, 아니면 `v2` |
+| `consentVersionRequired` | 서버 추론 회차 `v3`, 서버 추론 끈 감독 회차 `b1`, 감독 없는 회차 `none` |
 
 `serverVision=true` 이고 `serverVisionReady=false` 면 프론트는 입장 단계 대신 "카메라 감독을 준비하고 있습니다" 안내를 띄우고 10초마다 이 API 를 다시 읽다가 `true` 가 되면 동의·환경 점검으로 넘어간다. 대기실 입장 마감은 없다. 시작 전이면 언제든 입장해 대기한다.
 
