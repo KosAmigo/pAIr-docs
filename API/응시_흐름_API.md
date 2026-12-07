@@ -123,7 +123,7 @@
 
 | 메서드 | 경로 | 본문 | 응답 |
 |---|---|---|---|
-| POST | `/api/attempts/{id}/diagnostics` | `{files}` | `{"diagnostics":[{file,line,column,severity,message}]}` |
+| POST | `/api/attempts/{id}/diagnostics` | `{files}` | `{"diagnostics":[{file,line,column,severity,message}]}`. Java 는 앱 서버의 javac 로, **C++(`files` 가 .cpp·.h·.hpp 뿐일 때)는 샌드박스 서버의 컴파일러로** 분석한다. C++ 검사는 분당 20번까지(넘으면 429)이고, 샌드박스 서버가 바쁘거나 닿지 않으면 **204(본문 없음)**: 화면은 이전 밑줄을 그대로 둔다. Python 은 서버 분석 없이 화면(편집기)이 구문 오류만 표시한다 |
 | POST | `/api/attempts/{id}/complete` | `{files, path, offset}` | `{"items":[Completion]}` |
 | POST | `/api/attempts/{id}/definition` | `{files, path, offset}` | `{"definition": Definition \| null}` |
 
@@ -321,9 +321,9 @@ AI 질문마다 체크포인트가 하나 생긴다(질문을 보낸 순간의 �
 | 체크포인트 복원 | 중앙값 2.5~5.3ms, 최대 9.7ms (파일 11개 6KB, 질문 40개, 실제 Postgres) |
 | 롤백(새 응시 만들기) | 질문 40개에서 99~151ms |
 | 편집기 분석 | 요청 한 번 15~35ms, 동시 4개 한도에서 약 110~150건/초 |
-| 코드 실행(docker 모드) | 동시 1개 5.5초, 4개 7.2초, 8개 8.8초, 16개 28초 (실행당 CPU 1·메모리 512MB·제한 30초) |
+| Python·C++ 입력 중 검사 | 샌드박스 경유(EC2, 2026-12-07): 혼자 Python 0.27초·C++ 0.50초. 실행·다른 검사가 자리를 쓰는 중이면 기다리지 않고 503(화면에는 204, 이전 밑줄 유지) |
 
-모두 개발 PC에서 잰 값이다. 원격 DB·낮은 사양 서버에서는 달라진다.
+위 세 줄은 개발 PC에서 잰 값이다. 원격 DB·낮은 사양 서버에서는 달라진다.
 
 ## 10. 알려진 한계
 
@@ -339,6 +339,7 @@ AI 질문마다 체크포인트가 하나 생긴다(질문을 보낸 순간의 �
 |---|---|---|---|
 | POST | `/internal/build` | `{"sources": {"src/…java": "내용"}}` | 빌드 응답(§3) |
 | POST | `/internal/run` | 같음 | 실행 응답(§3) |
+| POST | `/internal/check` | 같음 | 빌드 응답(§3). 입력 중 C++ 검사용: 자리가 바로 비어 있지 않으면 기다리지 않고 503(거절 지표 `pair_sandbox_busy_total` 은 올리지 않는다). 샌드박스 jar 를 갱신하기 전에는 404 라서 앱은 204 로 답한다 |
 
 - 인증: `Authorization: Bearer <공유 토큰>`. 앱 서버 `PAIR_RUN_REMOTE_TOKEN` 과 샌드박스 서버 `PAIR_RUN_REMOTE_TOKEN` 이 같아야 하고, 틀리거나 없으면 401. 샌드박스 서버는 토큰이 비면 시작하지 않는다(인증 없는 코드 실행 서버 방지).
 - 오류: 대기열 초과 503 `{"message"}`, `sources` 없음 400. 앱 쪽은 503·연결 실패·응답 지연을 응시자에게 같은 503 안내로 보이고, 401 같은 설정 오류는 서버 오류(500)로 남긴다.
