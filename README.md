@@ -10,8 +10,6 @@
 | [pAIr-vision](https://github.com/KosAmigo/pAIr-vision) | 실전 시험 카메라 감독용 GPU 추론 서버 |
 | pAIr-docs (여기) | 서비스, 구조, 기술 검증 문서 |
 
-문서는 2026-12-07 기준 `pAIr-back` develop, `pAIr-front` main 코드를 읽고 정리했습니다.
-
 ## 한눈에 보기
 
 | 구분 | 자가진단 | 실전 시험 |
