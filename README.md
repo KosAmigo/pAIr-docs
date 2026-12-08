@@ -1,5 +1,8 @@
 # pAIr: AI 활용 역량 진단 플랫폼
 
+<a href="https://github.com/KosAmigo"><img src="https://raw.githubusercontent.com/KosAmigo/.github/main/profile/buttons/home.svg" alt="프로젝트 소개"></a>
+<a href="https://kosamigo.github.io/.github/"><img src="https://raw.githubusercontent.com/KosAmigo/.github/main/profile/buttons/preview.svg" alt="서버 없이 보기"></a>
+
 > 정답 코드만 보는 시험이 아니라, **AI에게 무엇을 맡기고 어떻게 확인하고 어디서 직접 판단했는지**를 재는 서비스입니다.
 > 응시자는 브라우저에서 코드를 고치고 실행하며 내장 AI와 대화해 과제를 풉니다. 제출하면 AI 채점 모델 4표가 대화와 작업 기록을 근거로 6개 역량 점수를 매깁니다.
 
