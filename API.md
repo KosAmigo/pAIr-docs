@@ -107,7 +107,7 @@
 | GET `/api/admin/company-inquiries`, POST `/{id}/approve`, `/reject` | 도입 문의 승인, 거절 |
 | GET, DELETE `/api/admin/companies/{id}` | 회사 관리 |
 | GET `/api/admin/stats`, `/api/admin/members` | 통계, 회원 목록 |
-| GET `/api/admin/monitoring` | 서버 현황: 지금 값, 최근 15분(10초 간격) 지표 기록, 실전 시험 지표(추론 서버, 자동 제출, 감독 사진) |
+| GET `/api/admin/monitoring` | 서버 현황: 지금 값, 항목별 상태(health), 최근 15분(10초 간격) 지표 기록, 실전 시험 지표(추론 서버, 자동 제출, 감독 사진) |
 | GET `/api/console/tasks/{id}`, POST `/publish`, `/hide`, PATCH `/usage` | 과제 검수, 공개, 숨김, 용도 |
 | POST `/api/admin/task-gen`, `/task-gen/auto`, GET `/cost-estimate` | 과제 생성, 자동 생성, 예상 비용 |
 | GET `/api/admin/task-gen/jobs`, POST `/{jobId}/cancel`, `/retry` | 생성 작업 관리 |
