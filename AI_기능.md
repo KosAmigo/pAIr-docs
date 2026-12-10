@@ -68,7 +68,7 @@ flowchart LR
   WR --> ST[시작 코드]
   ST --> AN[정답 쪽<br/>전부 앎]
   AN --> AS[조립]
-  AS --> GATE{자동 검사 관문}
+  AS --> GATE{자동 검사 품질 게이트}
   GATE -->|실패| BACK[그 검사를 낸 단계만 다시 만듦]
   BACK --> WR
   GATE -->|통과| TR[Python, C++ 번역 + 동일성 검사]
