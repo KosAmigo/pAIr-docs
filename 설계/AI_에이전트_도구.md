@@ -29,6 +29,19 @@
 | P7 | 정의 파일만 봐서는 무슨 도구를 쓰는지 모름 | 운영 4개 모두 정의에 `tools: []`, 도구는 실행 때 코드가 넘김 | 정의에 `toolsets: [material]`처럼 묶음 이름을 적고, 러너가 실행 때 넘긴 도구와 맞는지 확인 |
 | P8 | 도구 계약을 한 번에 검사하는 테스트가 없음 | - | 모든 도구: 설명 있음, 입력 스키마가 엄격한 JSON Schema, 오류는 예외가 아니라 모델에게 돌려줄 글 |
 
+### 12-10 구현 결과 (develop 머지 990fb17b, 8521364f)
+
+| 번호 | 한 것 | 설계와 다른 점 |
+| --- | --- | --- |
+| P1, P2 | `AgentSchemaService.unwrap`: 스키마가 배열, 객체인 칸에 `[`나 `{`로 시작하는 JSON 글자가 오면 풀어서 다시 검사(판정 제출과 일반 도구 입력). 풀어도 안 맞으면 오류 | strict는 못 켬: Spring AI 1.1.8 Anthropic 도구에 strict 필드가 없고, OpenAI 쪽은 우리 REST 호출이 `strict:false`(켜려면 모든 속성 required로 스키마를 고쳐야 함). `$: unknown property 'quote'` 같은 칸 이름 오류(평평하게 보냄)는 안 푼다 |
+| P3 | 한 단계의 두 번째 이후 판정 제출은 "Already submitted"로 처리 | - |
+| judgeHint | 판정 갈림 입력에 `판정 기준: ...`을 일반 판정과 같은 형태로 넣음 | - |
+| P5 | 파일 읽기(판정 갈림, 최종 파일), 대화 범위 고르기, CSV 조회(`query_csv`는 `csv_query`와 같은 `CsvQueryService`로 계산) 공용화. 도구 이름과 설명은 그대로 | 검수의 파일 읽기는 같은 `numberedLines`를 이미 쓰고 오류 글이 달라 그대로 둠. 대화 읽기는 출력 모양이 달라 범위 고르기와 빈 결과 글만 공용 |
+| P6 | 쓰는 곳을 클래스 설명에 표시(지우지 않음) | - |
+| P7 | 정의의 `toolsets`(material, record, calc, task, practice). 실행 때 넘긴 묶음이 정의에 없으면 러너가 거부 | 정의가 쓸 수 있는 묶음의 위쪽 한계로 확인(개발 판정 갈림은 record만 넘김) |
+| P8 | `AgentToolContractTest` | - |
+| 5절 계산 | 판정 갈림 비개발에 search_text, csv_query, calc, 일관성 검수에 calc. 시스템 글에 "숫자는 직접 세지 말고 도구로" | 두 에이전트의 calc는 이미 가진 자료로 계산(taskCode 없음) |
+
 ## 3. 도구 묶음 (합친 뒤)
 
 | 묶음 | 도구 | 쓰는 에이전트 |
