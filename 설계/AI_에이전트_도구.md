@@ -69,6 +69,15 @@
 - 되돌리기는 도구로 두지 않는다. 에이전트는 사본만 고치고, 코드가 submit_fix 뒤 검사 통과를 확인해야 원본에 반영한다. 실패하거나 예산을 넘기면 원본은 그대로다.
 - run_checks는 생성 중에만 쓰던 검사를 저장된 과제에도 돌릴 수 있게 꺼내는 것이 핵심 작업이다. 이 도구는 18차 과제 재검사에도 쓴다.
 
+### 워크플로 구현 (12-10, develop 머지 b2113cab)
+
+- 만든 것: `taskgen` 아래 `TaskFixWorkflowService`(지적 → 코드로 고침 / 그 문서만 다시 쓰기 / 못 고침 → 사본 검사 → 판정), `TaskFixCheckService`(run_checks), `TaskFixEvalService`(평가 세트 실행), `TaskFixController`. 새 도메인으로 안 뺀 이유: 재사용하는 생성기 수선, 검사 함수(`DocDateFixService`, `DocShapeFixService`, `BizCheckService` 등)가 패키지 안 전용이라 같은 `taskgen/service`에 둬야 복사 없이 부른다.
+- 건식 실행만: 사본(메모리)에서 고치고 판정(고쳐서 공개 후보, 공개 안 함), 문서별 diff, 검사 전후 결과, 비용을 돌려준다. 원본 반영과 DB 쓰기는 없다. 못 고치는 지적(정답 키, 숨은 사례, 정답 코드, CSV 숫자, 함정 설계, 새 사실)이 하나라도 있으면 바로 공개 안 함. 다시 쓰기는 숫자가 바뀌면 거절하고, 횟수(기본 3)와 비용(기본 0.5달러) 예산을 넘으면 멈춘다. 개발 과제는 같은 경로의 모든 언어판에 같은 수정을 한 번의 호출로 적용한다.
+- 유료 AI 검사(답 노출, 정답 키, 일관성)는 `TaskFixPaidCheckService` 자리만 있고 기본 꺼짐(구현 없음).
+- 입구: `POST /api/admin/task-fix/dry-run`, `/eval`. `pair.task-fix.enabled=true`일 때만 열린다(기본 꺼짐). 다시 쓰기 모델은 `pair.task-fix.model`(기본 claude-sonnet-5-5), 과제 사본 폴더는 `pair.task-fix.snapshot-dir`(`{과제 코드}.json`), 평가 세트 폴더는 `pair.task-fix.eval-dir`.
+- 평가 세트: `pAIr-back/backend/src/test/resources/taskfix/eval-18.json`(18차 지적 25개: 비개발 15, 개발 10). 방법별로 코드 8, 다시 쓰기 11, 못 고침 6. 단위 테스트(`TaskFixWorkflowServiceTest`)는 가짜 다시 쓰기로 돈다.
+- 다음 단계(유료 평가): 운영 DB에서 18차 과제 11개의 사본(문서 쪽 글, 설명, 요구사항, 문항 근거)을 `snapshot-dir`로 내보내는 도구가 먼저 필요하다(지금은 사본을 만드는 코드가 없음). 그다음 20차 배치가 끝난 뒤 `/eval`을 돌려 코드로 풀린 수, 다시 쓰기로 풀린 수, 못 푼 수를 잰다. 못 푸는 것이 많을 때만 4절의 에이전트로 간다.
+
 ## 5. 빠진 도구 점검
 
 에이전트마다 판정에 필요한 정보를 도구나 입력으로 받는지 봤다. 근거는 실행 기록의 판정 이유와 코드.
