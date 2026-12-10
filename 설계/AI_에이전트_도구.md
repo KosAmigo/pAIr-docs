@@ -78,6 +78,14 @@
 - 평가 세트: `pAIr-back/backend/src/test/resources/taskfix/eval-18.json`(18차 지적 25개: 비개발 15, 개발 10). 방법별로 코드 8, 다시 쓰기 11, 못 고침 6. 단위 테스트(`TaskFixWorkflowServiceTest`)는 가짜 다시 쓰기로 돈다.
 - 다음 단계(유료 평가): 운영 DB에서 18차 과제 11개의 사본(문서 쪽 글, 설명, 요구사항, 문항 근거)을 `snapshot-dir`로 내보내는 도구가 먼저 필요하다(지금은 사본을 만드는 코드가 없음). 그다음 20차 배치가 끝난 뒤 `/eval`을 돌려 코드로 풀린 수, 다시 쓰기로 풀린 수, 못 푼 수를 잰다. 못 푸는 것이 많을 때만 4절의 에이전트로 간다.
 
+### 에이전트 구현과 평가 (12-10, develop 머지 33c6e524, 2d438a1e)
+
+- 만든 것: 정의 `resources/agent/task-fix.md`(Sonnet, effort medium), 도구 묶음 `task-fix`(`TaskFixToolService`, `taskgen/service`: 워크플로 부품이 패키지 안 전용이라) + `calc`, 실행 `TaskFixAgentService`. 입구는 dry-run과 eval의 `mode: workflow | agent`(기본 workflow, DB 쓰기 없음).
+- 도구: 읽기 list_docs, read_doc, search, read_findings, calc. 고치기 edit_text(정확히 한 곳, 세 언어판 동시), add_heading, rewrite_section(안전망 통과), fix_dates, fix_shape(설계에 없던 것, 분량 실패 대응), set_question_sources. 확인 run_checks, show_changes. 끝내기 submit_fix.
+- 러너에 `withVerdictGate`: 공개 후보인데 마지막 run_checks 실패, 그 뒤 글이 바뀜, 못 고치는 지적이 있으면 거절. 제출 뒤 코드가 검사와 안전망(숫자, 날짜, 머리 정보, 소제목, 라벨)을 다시 돌려 확정. 날짜는 숫자 비교에서 빠지므로 따로 비교(`BizNumbersService.dates`).
+- 예산: 단계 40, 과제당 $0.6(토큰 상한으로 근사), 다시 쓰기 6번 $0.25. `pair.task-fix.agent.*`.
+- 18차 25개 결과(2회): 고쳐짐 워크플로 11, 에이전트 16, 15. 공개 후보 과제 워크플로 1, 에이전트 2, 3. 비용 워크플로 $0.21, 에이전트 $0.61, $0.50(과제당 평균 약 $0.05). 이름과 숫자 훼손 없음, 단 지적 없는 문서의 날짜가 fix_dates로 최대 두 달 움직임(다음에 고칠 것 1순위). 개발 과제는 NONE 지적 때문에 어느 방식으로도 공개 후보 없음. 자세한 표: `side-session-notes/과제수정_에이전트_평가.md`.
+
 ## 5. 빠진 도구 점검
 
 에이전트마다 판정에 필요한 정보를 도구나 입력으로 받는지 봤다. 근거는 실행 기록의 판정 이유와 코드.
