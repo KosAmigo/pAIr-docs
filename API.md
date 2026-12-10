@@ -58,6 +58,9 @@
 | GET `/api/credits`, `/credits/products`, `/credits/ledger` | 잔액, 상품, 원장 | 로그인 |
 | POST `/api/credits/purchases`, `/{orderId}/confirm`, `/refund` | 주문, 토스 승인, 환불 | USER |
 | GET `/api/notifications`, POST `/{id}/read` | 콘솔 알림 | 로그인 |
+| GET `/api/push/config`, POST `/api/push/subscriptions`, `/subscriptions/remove` | 브라우저 알림(웹 푸시) 사용 여부와 공개 키, 이 브라우저 등록·해제 | 로그인 |
+| GET `/api/announcements` | 지금 보여 줄 장애·점검 공지 | 공개 |
+| GET, POST `/api/admin/announcements`, POST `/{id}/close` | 공지 목록, 올리기, 내리기 | ADMIN |
 | POST `/api/client-errors` | 프런트 오류 수집 | 공개 |
 
 ## 실전 응시자 `/api/entry/{token}`
