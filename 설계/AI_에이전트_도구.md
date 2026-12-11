@@ -35,6 +35,7 @@
 | --- | --- | --- |
 | P1, P2 | `AgentSchemaService.unwrap`: 스키마가 배열, 객체인 칸에 `[`나 `{`로 시작하는 JSON 글자가 오면 풀어서 다시 검사(판정 제출과 일반 도구 입력). 풀어도 안 맞으면 오류 | strict는 못 켬: Spring AI 1.1.8 Anthropic 도구에 strict 필드가 없고, OpenAI 쪽은 우리 REST 호출이 `strict:false`(켜려면 모든 속성 required로 스키마를 고쳐야 함). `$: unknown property 'quote'` 같은 칸 이름 오류(평평하게 보냄)는 안 푼다 |
 | P3 | 한 단계의 두 번째 이후 판정 제출은 "Already submitted"로 처리 | - |
+| P1~P3 (12-11 고침) | 12-11 고침: 판정 제출 도구에 Anthropic strict를 켬(`ModelClient.strictMarked`가 스키마 조건을 검사하고 `AnthropicEffortInterceptor`가 `strict:true`를 넣음, 베타 헤더 없음, 조건 못 맞추면 일반 도구). 한 턴에 판정을 여러 번 내면 틀린 것은 건너뛰고 처음 받아들여지는 것으로 끝냄 | OpenAI 쪽은 그대로. 운영 효과는 judge-split 형식 오류율(12-11 측정 17.8%)로 다시 확인 |
 | judgeHint | 판정 갈림 입력에 `판정 기준: ...`을 일반 판정과 같은 형태로 넣음 | - |
 | P5 | 파일 읽기(판정 갈림, 최종 파일), 대화 범위 고르기, CSV 조회(`query_csv`는 `csv_query`와 같은 `CsvQueryService`로 계산) 공용화. 도구 이름과 설명은 그대로 | 검수의 파일 읽기는 같은 `numberedLines`를 이미 쓰고 오류 글이 달라 그대로 둠. 대화 읽기는 출력 모양이 달라 범위 고르기와 빈 결과 글만 공용 |
 | P6 | 쓰는 곳을 클래스 설명에 표시(지우지 않음) | - |
